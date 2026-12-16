@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="tr">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>SepetLab v3.0 — Dinamik İndirim &amp; Kupon Motoru</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap"
+      rel="stylesheet"
+    />
+  </head>
+  <body>
+    <div id="root"></div>
+    <script>
+      if (window.location.protocol === 'file:') {
+        document.getElementById('root').innerHTML =
+          '<div style="font-family:Inter,Segoe UI,sans-serif;max-width:680px;margin:48px auto;padding:28px;border:1px solid #cbd5e1;border-radius:16px;background:#f8fafc;color:#0f172a;line-height:1.6;">' +
+          '<h1 style="margin:0 0 8px;color:#4f46e5;font-size:1.35rem;">SepetLab v3.0 — Sunucu Başlatma Rehberi</h1>' +
+          '<p style="margin:0 0 14px;color:#475569;">Bu proje React + Express REST API kullanan tam yığın bir uygulamadır; bu nedenle <code>index.html</code> dosyası doğrudan çift tıklamayla (<code>file://</code>) değil, yerel sunucu üzerinden çalıştırılır.</p>' +
+          '<ol style="margin:0 0 16px;padding-left:20px;">' +
+          '<li>Önce <strong>Grup11 SepetLab.zip</strong> dosyasını bir klasöre çıkartın (ZIP içinden doğrudan açmayın).</li>' +
+          '<li>Klasördeki <strong>BASLAT.bat</strong> dosyasına çift tıklayın (Windows için otomatik kurulum ve tarayıcı açılışı).</li>' +
+          '<li>Alternatif olarak terminalden <code>npm install</code> ve ardından <code>npm run dev</code> komutlarını çalıştırın.</li>' +
+          '</ol>' +
+          '<div style="padding:12px 14px;border-radius:10px;background:#eef2ff;color:#3730a3;font-weight:600;">Sunucu açıldığında adres: <span style="font-family:monospace;">http://localhost:3000</span></div>' +
+          '</div>';
+      }
+    </script>
+    <script type="module" src="/src/client/main.tsx"></script>
+  </body>
+</html>
