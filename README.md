@@ -28,7 +28,23 @@
    - **Kampanya & Admin** sekmesinden kampanya şalterlerini açıp kapatabilir, toplu kategori indirimi uygulayabilir, yeni ürün ve kupon tanımlayabilirsiniz.
    - **QA Laboratuvarı** sekmesinden **Zaman Makinesi** ile tarihi değiştirebilir, 8 aşamalı kural izini görebilir ve 28 otomatik senaryoyu çalıştırıp `.md` rapor indirebilirsiniz.
    - **Siparişler** sekmesinden onaylı siparişleri iptal ederek stok/kupon/puan iadesini test edebilirsiniz.
-4. **Gereksinim Listesi**: Tüm fonksiyonel (`FR-01`..`FR-24`) ve fonksiyonel olmayan (`NFR-01`..`NFR-05`) gereksinimler kabul kriterleriyle birlikte [GEREKSINIM_LISTESI.md](./GEREKSINIM_LISTESI.md) dosyasında belgelenmiştir.
+4. **Gereksinim Listesi**: Projeyi çalıştırmak için gereken **Donanım, İşletim Sistemi, Yazılım Ortamı, Port ve Bağımlılık Gereksinimleri** ile fonksiyonel gereksinimler [GEREKSINIM_LISTESI.md](./GEREKSINIM_LISTESI.md) dosyasında detaylandırılmıştır.
+
+---
+
+## Donanım ve Sistem Gereksinimleri (Özet)
+
+| Bileşen | Minimum | Önerilen |
+| --- | --- | --- |
+| **İşlemci (CPU)** | Çift Çekirdekli 1.8 GHz+ (x64 / ARM64) | 4+ Çekirdekli Intel i3/i5, Ryzen 3/5 veya Apple Silicon |
+| **Bellek (RAM)** | 2 GB | 4 GB – 8 GB+ |
+| **Disk Alanı** | 300 MB boş alan (`node_modules` + build için) | 500 MB+ SSD |
+| **İşletim Sistemi** | Windows 10/11, macOS 12+ veya Linux (Ubuntu 20.04+) | Windows 10/11 (tek tıkla `BASLAT.bat` desteği) |
+| **Yazılım Ortamı** | **Node.js `>= 18.0.0`** + **npm `>= 9.0.0`** | **Node.js v22 LTS** |
+| **Tarayıcı** | Chrome 110+, Edge 110+, Firefox 115+, Safari 16+ | Güncel Chrome / Edge |
+| **Veritabanı / Port** | Harici DB / Docker **gerekmez** · Port `3000` | Yerleşik `data/store-db.json` |
+
+> Tüm donanımsal, yazılımsal ve ağ gereksinimlerinin tam listesi için [GEREKSINIM_LISTESI.md](./GEREKSINIM_LISTESI.md) dosyasına bakınız.
 
 ---
 
