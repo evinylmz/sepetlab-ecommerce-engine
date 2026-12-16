@@ -188,4 +188,31 @@ describe('Katalog Bütünlüğü, Varyant Motoru, Admin CRUD ve JSON DB Kalıcı
       fs.rmSync(tempDir, { recursive: true, force: true });
     }
   });
+
+  it('Varyantlı üründe updateProduct ve updateProductStock toplam/varyant stok değişmezini (invariant) korur', () => {
+    const store = new EcommerceStore(() => NOW);
+
+    // PRD-13 varyantlı ürün toplam stok güncellemesi: tek varyantı sıfırlayıp tümünü ilkine yığmamalı
+    const updated = store.updateProduct('PRD-13', { stock: 30 });
+    const prd13A = updated.product;
+    expect(prd13A.stock).toBe(30);
+    expect(prd13A.variants?.reduce((sum, v) => sum + v.stock, 0)).toBe(30);
+    expect(prd13A.variants?.every((v) => v.stock > 0)).toBe(true);
+
+    const stocked = store.updateProductStock('PRD-13', 15);
+    expect(stocked.product.stock).toBe(15);
+    expect(stocked.product.variants?.reduce((sum, v) => sum + v.stock, 0)).toBe(15);
+    expect(stocked.product.variants?.filter((v) => v.stock > 0).length).toBeGreaterThan(1);
+
+    // Belirli bir varyant (256-TIT) stoğu güncellenince sepet miktarı varyant stoğuna sıkıştırılır
+    store.addItem('PRD-13', 3, '256-TIT');
+    const varUpdated = store.updateProductStock('PRD-13', 2, '256-TIT');
+    const targetVar = varUpdated.product.variants?.find((v) => v.id === '256-TIT');
+    expect(targetVar?.stock).toBe(2);
+    expect(varUpdated.product.stock).toBe(
+      varUpdated.product.variants?.reduce((sum, v) => sum + v.stock, 0)
+    );
+    expect(varUpdated.cart.items[0]?.quantity).toBe(2);
+    expect(varUpdated.cart.warnings.length).toBe(1);
+  });
 });

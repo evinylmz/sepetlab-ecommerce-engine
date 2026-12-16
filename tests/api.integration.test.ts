@@ -134,5 +134,11 @@ describe('REST API Entegrasyon Testleri v3.0', () => {
     const unknownRoute = await request(app).get('/api/non-existent');
     expect(unknownRoute.status).toBe(404);
     expect(unknownRoute.body.error.code).toBe('NOT_FOUND');
+
+    const badPayMethod = await request(app)
+      .post('/api/checkout')
+      .send({ paymentMethod: 'CRYPTO' });
+    expect(badPayMethod.status).toBe(400);
+    expect(badPayMethod.body.error.code).toBe('INVALID_INPUT');
   });
 });

@@ -122,7 +122,7 @@ export function CheckoutModal({ cart, onClose, onSubmitCheckout }: CheckoutModal
               <div style={{ fontWeight: 700, marginBottom: 8 }}>Fatura Kalemleri</div>
               {completedOrder.items.map((item) => (
                 <div
-                  key={item.productId}
+                  key={item.itemKey}
                   style={{
                     display: 'flex',
                     justifyContent: 'space-between',
@@ -131,7 +131,8 @@ export function CheckoutModal({ cart, onClose, onSubmitCheckout }: CheckoutModal
                   }}
                 >
                   <span>
-                    {item.name} × {item.quantity} (KDV %{item.vatRate})
+                    {item.name}
+                    {item.variantLabel ? ` (${item.variantLabel})` : ''} × {item.quantity} (KDV %{item.vatRate})
                   </span>
                   <span className="mono">{formatTL(item.allocatedFinalNetKurus)}</span>
                 </div>
@@ -263,7 +264,7 @@ export function CheckoutModal({ cart, onClose, onSubmitCheckout }: CheckoutModal
                       <button
                         type="button"
                         className="wallet-chip"
-                        onClick={() => setCardNumber('9792000000000003')}
+                        onClick={() => setCardNumber(formatCardSpacing('9792000000000003'))}
                         data-testid="preset-card-troy"
                       >
                         🇹🇷 Troy Kart (9792...)

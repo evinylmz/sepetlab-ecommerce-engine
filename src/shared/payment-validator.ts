@@ -125,6 +125,17 @@ export function validateAndSimulatePayment(
 ): PaymentValidationSuccess | PaymentValidationError {
   const baseGrandTotalKurus = amounts?.grandTotalKurus ?? 50000;
   const baseItemsAfterPointsKurus = amounts?.itemsPayableAfterPointsKurus ?? baseGrandTotalKurus;
+  if (
+    input.paymentMethod !== undefined &&
+    input.paymentMethod !== 'CARD' &&
+    input.paymentMethod !== 'BANK_TRANSFER'
+  ) {
+    return {
+      ok: false,
+      code: 'INVALID_INPUT',
+      message: 'Geçersiz ödeme yöntemi. Yalnızca CARD veya BANK_TRANSFER seçilebilir.'
+    };
+  }
   const method: PaymentMethod = input.paymentMethod ?? 'CARD';
 
   if (method === 'BANK_TRANSFER') {

@@ -116,4 +116,48 @@ describe('Admin Stüdyosu ve Zaman Makinesi Testleri', () => {
     // Geçersiz tarih formatı hatası
     expect(() => store.setSimulatedTime('not-a-date')).toThrowError(StoreError);
   });
+
+  it('checkout anında kupon geçersizleşirse COUPON_EXPIRED yerine gerçek hata kodunu (COUPON_NOT_STARTED) fırlatır', () => {
+    let clock = new Date('2027-07-01T12:00:00.000Z');
+    const store = new EcommerceStore(() => clock);
+
+    store.addItem('PRD-02', 1);
+    store.applyCoupon('YAZ2027');
+
+    // Saati başlangıç tarihinden öncesine çekerek checkout çağrısını sına
+    clock = new Date('2026-12-11T12:00:00.000Z');
+    try {
+      store.checkout({
+        paymentMethod: 'BANK_TRANSFER',
+        senderName: 'Evin Yilmaz'
+      });
+      expect.unreachable();
+    } catch (err) {
+      expect((err as StoreError).code).toBe('COUPON_NOT_STARTED');
+    }
+  });
+
+  it('createCoupon geçersiz opsiyonel alanları (maxDiscountKurus, minItemCount, allowedTiers) reddeder', () => {
+    const store = new EcommerceStore(() => NOW);
+    const base = {
+      title: 'Test Kuponu',
+      type: 'PERCENTAGE' as const,
+      value: 15,
+      minCartAmountKurus: 10000,
+      stackableWithAutoCampaigns: true,
+      startsAt: '2026-01-01T00:00:00.000Z',
+      expiresAt: '2028-01-01T00:00:00.000Z',
+      maxUsage: 5
+    };
+
+    expect(() =>
+      store.createCoupon({ ...base, code: 'BADMAX1', maxDiscountKurus: -50 })
+    ).toThrowError(StoreError);
+    expect(() =>
+      store.createCoupon({ ...base, code: 'BADMINITEM', minItemCount: 0 })
+    ).toThrowError(StoreError);
+    expect(() =>
+      store.createCoupon({ ...base, code: 'BADTIER', allowedTiers: ['UNKNOWN' as never] })
+    ).toThrowError(StoreError);
+  });
 });

@@ -89,6 +89,8 @@ export function AdminStudioTab({
     setIsBusy(true);
     try {
       const numericVal = Number(valueInput);
+      const parsedMin = Number(minAmountTL);
+      const parsedMaxUsage = Number.parseInt(maxUsage, 10);
       const value =
         type === 'FIXED' ? toKurus(numericVal) : type === 'FREE_SHIPPING' ? 0 : Math.round(numericVal);
       await onCreateCoupon({
@@ -96,12 +98,12 @@ export function AdminStudioTab({
         title,
         type,
         value,
-        minCartAmountKurus: toKurus(Number(minAmountTL) || 0),
+        minCartAmountKurus: Number.isFinite(parsedMin) ? toKurus(parsedMin) : -1,
         ...(type === 'CATEGORY_PERCENTAGE' ? { targetCategory } : {}),
         stackableWithAutoCampaigns: stackable,
         startsAt: `${startsAt}T00:00:00.000Z`,
         expiresAt: `${expiresAt}T23:59:59.999Z`,
-        maxUsage: Number.parseInt(maxUsage, 10) || 1
+        maxUsage: Number.isNaN(parsedMaxUsage) ? 0 : parsedMaxUsage
       });
     } finally {
       setIsBusy(false);
@@ -112,12 +114,14 @@ export function AdminStudioTab({
     e.preventDefault();
     setIsBusy(true);
     try {
+      const parsedPrice = Number(prodPriceTL);
+      const parsedStock = Number.parseInt(prodStock, 10);
       await onCreateProduct({
         name: prodName,
         brand: prodBrand,
         category: prodCategory,
-        priceKurus: toKurus(Number(prodPriceTL) || 0),
-        stock: Number.parseInt(prodStock, 10) || 0,
+        priceKurus: Number.isFinite(parsedPrice) ? toKurus(parsedPrice) : 0,
+        stock: Number.isNaN(parsedStock) ? -1 : parsedStock,
         vatRate: prodVat,
         isBuy3Pay2: prodBuy3
       });
@@ -131,10 +135,12 @@ export function AdminStudioTab({
     e.preventDefault();
     setIsBusy(true);
     try {
+      const parsedBulk = Number.parseInt(bulkPercent, 10);
       await onApplyBulkDiscount({
         category: bulkCategory,
-        discountPercent: Number.parseInt(bulkPercent, 10) || 0
+        discountPercent: Number.isNaN(parsedBulk) ? -1 : parsedBulk
       });
+      setPriceDrafts({});
     } finally {
       setIsBusy(false);
     }
@@ -611,11 +617,18 @@ export function AdminStudioTab({
                         <button
                           type="button"
                           className="btn btn-outline btn-sm"
-                          onClick={() =>
+                          onClick={() => {
+                            const parsed = Number(priceDraft);
                             void onUpdateProduct(p.id, {
-                              priceKurus: toKurus(Number(priceDraft) || 1)
-                            })
-                          }
+                              priceKurus: Number.isFinite(parsed) ? toKurus(parsed) : -1
+                            }).then(() => {
+                              setPriceDrafts((prev) => {
+                                const next = { ...prev };
+                                delete next[p.id];
+                                return next;
+                              });
+                            });
+                          }}
                           data-testid={`price-save-${p.id}`}
                         >
                           Kaydet
@@ -638,9 +651,15 @@ export function AdminStudioTab({
                         <button
                           type="button"
                           className="btn btn-outline btn-sm"
-                          onClick={() =>
-                            void onUpdateStock(p.id, Number.parseInt(stockDraft, 10))
-                          }
+                          onClick={() => {
+                            void onUpdateStock(p.id, Number.parseInt(stockDraft, 10)).then(() => {
+                              setStockDrafts((prev) => {
+                                const next = { ...prev };
+                                delete next[p.id];
+                                return next;
+                              });
+                            });
+                          }}
                           data-testid={`stock-save-${p.id}`}
                         >
                           Stok

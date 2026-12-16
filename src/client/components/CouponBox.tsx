@@ -7,6 +7,7 @@ interface CouponBoxProps {
   activeCoupon: ActiveCouponSummary | null;
   coupons: Coupon[];
   recommendations: CouponRecommendation[];
+  systemTime: string;
   hasItems: boolean;
   onApplyCoupon: (code: string) => void;
   onRemoveCoupon: () => void;
@@ -17,6 +18,7 @@ export function CouponBox({
   activeCoupon,
   coupons,
   recommendations,
+  systemTime,
   hasItems,
   onApplyCoupon,
   onRemoveCoupon,
@@ -134,13 +136,15 @@ export function CouponBox({
 
         <div className="wallet-chips">
           {coupons.map((coupon) => {
-            const isExpired = coupon.code === 'ESKIKUPON100';
+            const nowMs = Date.parse(systemTime);
+            const isExpired = !Number.isNaN(nowMs) && nowMs > Date.parse(coupon.expiresAt);
+            const isNotStarted = !Number.isNaN(nowMs) && nowMs < Date.parse(coupon.startsAt);
             const exhausted = coupon.usedCount >= coupon.maxUsage;
             return (
               <button
                 key={coupon.code}
                 type="button"
-                className={`wallet-chip ${isExpired || exhausted || !coupon.isActive ? 'expired' : ''}`}
+                className={`wallet-chip ${isExpired || isNotStarted || exhausted || !coupon.isActive ? 'expired' : ''}`}
                 title={`${coupon.description} (Min: ${formatTL(
                   coupon.minCartAmountKurus
                 )} | Kullanım: ${coupon.usedCount}/${coupon.maxUsage})`}
@@ -155,6 +159,7 @@ export function CouponBox({
                 <span className="mono">{coupon.code}</span>
                 {!coupon.isActive && ' (Pasif)'}
                 {isExpired && ' (SKT)'}
+                {!isExpired && isNotStarted && ' (Başlamadı)'}
                 {exhausted && ' (Dolu)'}
               </button>
             );

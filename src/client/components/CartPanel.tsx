@@ -25,6 +25,7 @@ interface CartPanelProps {
   cart: CartEvaluation;
   coupons: Coupon[];
   recommendations: CouponRecommendation[];
+  systemTime: string;
   onUpdateQty: (itemKey: string, nextQty: number) => void;
   onRemoveItem: (itemKey: string) => void;
   onClearCart: () => void;
@@ -43,6 +44,7 @@ export function CartPanel({
   cart,
   coupons,
   recommendations,
+  systemTime,
   onUpdateQty,
   onRemoveItem,
   onClearCart,
@@ -305,6 +307,7 @@ export function CartPanel({
         activeCoupon={cart.activeCoupon}
         coupons={coupons}
         recommendations={recommendations}
+        systemTime={systemTime}
         hasItems={cart.items.length > 0}
         onApplyCoupon={onApplyCoupon}
         onRemoveCoupon={onRemoveCoupon}

@@ -520,6 +520,7 @@ export default function App() {
                   cart={cart}
                   coupons={coupons}
                   recommendations={recommendations}
+                  systemTime={systemTime}
                   onUpdateQty={handleUpdateQty}
                   onRemoveItem={handleRemoveItem}
                   onClearCart={handleClearCart}

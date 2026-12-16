@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { formatTL, fromKurus } from '../shared/money.js';
+import { allocateProportionalKurus, formatTL, fromKurus } from '../shared/money.js';
 import { validateAndSimulatePayment } from '../shared/payment-validator.js';
 import {
   evaluateCart,
@@ -561,6 +561,9 @@ export class EcommerceStore {
         throw new StoreError(400, 'INVALID_PRODUCT_CONFIG', 'Geçersiz ürün fiyatı.');
       }
       product.priceKurus = input.priceKurus;
+      if (input.originalPriceKurus === undefined) {
+        delete product.originalPriceKurus;
+      }
     }
     if (input.vatRate !== undefined) {
       if (input.vatRate !== 0 && input.vatRate !== 10 && input.vatRate !== 20) {
@@ -583,10 +586,7 @@ export class EcommerceStore {
       ) {
         throw new StoreError(400, 'INVALID_PRODUCT_CONFIG', 'Stok 0-10000 tam sayı olmalıdır.');
       }
-      product.stock = input.stock;
-      if (!product.variants || product.variants.length === 0) {
-        this.clampCartQuantityForProduct(product.id, product.name, input.stock);
-      }
+      this.syncProductTotalStock(product, input.stock);
     }
 
     this.persist();
@@ -686,6 +686,52 @@ export class EcommerceStore {
       products: this.getProducts(),
       cart: this.getCart()
     };
+  }
+
+  private syncProductTotalStock(product: Product, newTotalStock: number): void {
+    if (!product.variants || product.variants.length === 0) {
+      product.stock = newTotalStock;
+      this.clampCartQuantityForProduct(product.id, product.name, newTotalStock);
+      return;
+    }
+
+    if (newTotalStock === 0) {
+      for (const variant of product.variants) {
+        variant.stock = 0;
+      }
+      product.stock = 0;
+    } else {
+      const hasPositive = product.variants.some((v) => v.stock > 0);
+      const weights = hasPositive
+        ? product.variants.map((v) => (v.stock > 0 ? v.stock : 0))
+        : product.variants.map(() => 1);
+      const allocated = allocateProportionalKurus(newTotalStock, weights);
+      product.variants.forEach((variant, idx) => {
+        variant.stock = allocated[idx] ?? 0;
+      });
+      product.stock = newTotalStock;
+    }
+
+    this.cartItems = this.cartItems.filter((item) => {
+      if (item.productId !== product.id) {
+        return true;
+      }
+      const variant = product.variants?.find((v) => v.id === item.variantId);
+      const label = variant ? ` (${variant.label})` : '';
+      if (!variant || variant.stock === 0) {
+        this.pendingWarnings.push(
+          `"${product.name}${label}" stoğu 0'a çekildiği için sepetinizden otomatik çıkarıldı.`
+        );
+        return false;
+      }
+      if (item.quantity > variant.stock) {
+        item.quantity = variant.stock;
+        this.pendingWarnings.push(
+          `"${product.name}${label}" stoğu ${variant.stock} adet olarak güncellendiği için sepet miktarınız ${variant.stock} adede düşürüldü.`
+        );
+      }
+      return true;
+    });
   }
 
   private clampCartQuantityForProduct(productId: string, productName: string, stock: number): void {
@@ -892,6 +938,73 @@ export class EcommerceStore {
       );
     }
 
+    if (rawInput.maxDiscountKurus !== undefined) {
+      if (
+        typeof rawInput.maxDiscountKurus !== 'number' ||
+        !Number.isSafeInteger(rawInput.maxDiscountKurus) ||
+        rawInput.maxDiscountKurus < 100
+      ) {
+        throw new StoreError(
+          400,
+          'INVALID_COUPON_CONFIG',
+          'Maksimum indirim tavanı en az 100 kuruş (1,00 TL) tam sayı olmalıdır.'
+        );
+      }
+    }
+
+    if (rawInput.minItemCount !== undefined) {
+      if (
+        typeof rawInput.minItemCount !== 'number' ||
+        !Number.isSafeInteger(rawInput.minItemCount) ||
+        rawInput.minItemCount < 1 ||
+        rawInput.minItemCount > 1000
+      ) {
+        throw new StoreError(
+          400,
+          'INVALID_COUPON_CONFIG',
+          'Minimum ürün adedi 1 ile 1000 arasında tam sayı olmalıdır.'
+        );
+      }
+    }
+
+    let cleanedAllowedTiers: CustomerTier[] | undefined;
+    if (rawInput.allowedTiers !== undefined) {
+      if (
+        !Array.isArray(rawInput.allowedTiers) ||
+        !rawInput.allowedTiers.every(
+          (t) => typeof t === 'string' && VALID_TIERS.includes(t as CustomerTier)
+        )
+      ) {
+        throw new StoreError(
+          400,
+          'INVALID_COUPON_CONFIG',
+          'allowedTiers geçerli segment değerlerinden (STANDARD, STUDENT, VIP) oluşmalıdır.'
+        );
+      }
+      if (rawInput.allowedTiers.length > 0) {
+        cleanedAllowedTiers = [...new Set(rawInput.allowedTiers as CustomerTier[])];
+      }
+    }
+
+    if (rawInput.firstOrderOnly !== undefined && typeof rawInput.firstOrderOnly !== 'boolean') {
+      throw new StoreError(
+        400,
+        'INVALID_COUPON_CONFIG',
+        'firstOrderOnly alanı boolean (true/false) olmalıdır.'
+      );
+    }
+
+    if (
+      rawInput.stackableWithAutoCampaigns !== undefined &&
+      typeof rawInput.stackableWithAutoCampaigns !== 'boolean'
+    ) {
+      throw new StoreError(
+        400,
+        'INVALID_COUPON_CONFIG',
+        'stackableWithAutoCampaigns alanı boolean (true/false) olmalıdır.'
+      );
+    }
+
     const newCoupon: Coupon = {
       code: normalized,
       title: rawInput.title.trim(),
@@ -901,20 +1014,16 @@ export class EcommerceStore {
           : `${rawInput.title.trim()} (Özel tanımlı kupon)`,
       type,
       value: type === 'FREE_SHIPPING' ? 0 : rawInput.value,
-      ...(typeof rawInput.maxDiscountKurus === 'number' && rawInput.maxDiscountKurus > 0
+      ...(rawInput.maxDiscountKurus !== undefined
         ? { maxDiscountKurus: rawInput.maxDiscountKurus }
         : {}),
       minCartAmountKurus: rawInput.minCartAmountKurus,
       ...(type === 'CATEGORY_PERCENTAGE' && rawInput.targetCategory
         ? { targetCategory: rawInput.targetCategory }
         : {}),
-      ...(Array.isArray(rawInput.allowedTiers) && rawInput.allowedTiers.length > 0
-        ? { allowedTiers: rawInput.allowedTiers }
-        : {}),
+      ...(cleanedAllowedTiers ? { allowedTiers: cleanedAllowedTiers } : {}),
       ...(rawInput.firstOrderOnly ? { firstOrderOnly: true } : {}),
-      ...(typeof rawInput.minItemCount === 'number' && rawInput.minItemCount >= 1
-        ? { minItemCount: rawInput.minItemCount }
-        : {}),
+      ...(rawInput.minItemCount !== undefined ? { minItemCount: rawInput.minItemCount } : {}),
       stackableWithAutoCampaigns:
         typeof rawInput.stackableWithAutoCampaigns === 'boolean'
           ? rawInput.stackableWithAutoCampaigns
@@ -958,7 +1067,11 @@ export class EcommerceStore {
     };
   }
 
-  public updateProductStock(productId: unknown, stock: unknown): {
+  public updateProductStock(
+    productId: unknown,
+    stock: unknown,
+    variantId?: unknown
+  ): {
     product: Product;
     products: Product[];
     cart: CartEvaluation;
@@ -973,44 +1086,55 @@ export class EcommerceStore {
         'Stok değeri 0 ile 1000 arasında bir tam sayı olmalıdır.'
       );
     }
+    if (variantId !== undefined && variantId !== null && typeof variantId !== 'string') {
+      throw new StoreError(400, 'INVALID_INPUT', 'variantId metin (string) olmalıdır.');
+    }
 
     const product = this.products.find((p) => p.id === productId.trim());
     if (!product) {
       throw new StoreError(404, 'PRODUCT_NOT_FOUND', `"${productId}" kodlu ürün bulunamadı.`);
     }
 
-    if (product.variants && product.variants.length > 0) {
-      const firstVariant = product.variants[0]!;
-      firstVariant.stock = stock;
-      for (let i = 1; i < product.variants.length; i++) {
-        product.variants[i]!.stock = 0;
+    if (typeof variantId === 'string' && variantId.trim() !== '') {
+      const cleanVariantId = variantId.trim();
+      if (!product.variants || product.variants.length === 0) {
+        throw new StoreError(
+          404,
+          'VARIANT_NOT_FOUND',
+          `"${product.name}" ürününde varyant tanımlı değildir.`
+        );
       }
-      product.stock = stock;
+      const targetVariant = product.variants.find((v) => v.id === cleanVariantId);
+      if (!targetVariant) {
+        throw new StoreError(
+          404,
+          'VARIANT_NOT_FOUND',
+          `"${product.name}" ürünü için "${cleanVariantId}" varyantı bulunamadı.`
+        );
+      }
+      targetVariant.stock = stock;
+      product.stock = product.variants.reduce((sum, v) => sum + v.stock, 0);
+
       this.cartItems = this.cartItems.filter((item) => {
-        if (item.productId !== product.id) return true;
-        if (item.variantId !== firstVariant.id) {
-          this.pendingWarnings.push(
-            `"${product.name}" stok güncellemesi nedeniyle varyant satırı kaldırıldı.`
-          );
-          return false;
+        if (item.productId !== product.id || item.variantId !== targetVariant.id) {
+          return true;
         }
         if (stock === 0) {
           this.pendingWarnings.push(
-            `"${product.name}" stoğu 0'a çekildiği için sepetinizden otomatik çıkarıldı.`
+            `"${product.name} (${targetVariant.label})" stoğu 0'a çekildiği için sepetinizden otomatik çıkarıldı.`
           );
           return false;
         }
         if (item.quantity > stock) {
           item.quantity = stock;
           this.pendingWarnings.push(
-            `"${product.name}" stoğu ${stock} adet olarak güncellendiği için sepet miktarınız ${stock} adede düşürüldü.`
+            `"${product.name} (${targetVariant.label})" stoğu ${stock} adet olarak güncellendiği için sepet miktarınız ${stock} adede düşürüldü.`
           );
         }
         return true;
       });
     } else {
-      product.stock = stock;
-      this.clampCartQuantityForProduct(product.id, product.name, stock);
+      this.syncProductTotalStock(product, stock);
     }
 
     this.persist();
@@ -1066,11 +1190,16 @@ export class EcommerceStore {
         'Geçerli bir productId string değeri gönderilmelidir.'
       );
     }
-    if (typeof quantity !== 'number' || !Number.isInteger(quantity) || quantity < 1) {
+    if (
+      typeof quantity !== 'number' ||
+      !Number.isSafeInteger(quantity) ||
+      quantity < 1 ||
+      quantity > 10000
+    ) {
       throw new StoreError(
         400,
         'INVALID_QUANTITY',
-        'Miktar (quantity) 1 veya daha büyük bir tam sayı olmalıdır.'
+        'Miktar (quantity) 1 ile 10.000 arasında bir tam sayı olmalıdır.'
       );
     }
     if (variantId !== undefined && variantId !== null && typeof variantId !== 'string') {
@@ -1172,11 +1301,16 @@ export class EcommerceStore {
     if (typeof itemKeyOrProductId !== 'string' || itemKeyOrProductId.trim() === '') {
       throw new StoreError(400, 'INVALID_INPUT', 'Geçerli bir ürün/kalem anahtarı gönderilmelidir.');
     }
-    if (typeof quantity !== 'number' || !Number.isInteger(quantity) || quantity < 0) {
+    if (
+      typeof quantity !== 'number' ||
+      !Number.isSafeInteger(quantity) ||
+      quantity < 0 ||
+      quantity > 10000
+    ) {
       throw new StoreError(
         400,
         'INVALID_QUANTITY',
-        'Miktar (quantity) 0 veya daha büyük bir tam sayı olmalıdır.'
+        'Miktar (quantity) 0 ile 10.000 arasında bir tam sayı olmalıdır.'
       );
     }
 
@@ -1312,14 +1446,26 @@ export class EcommerceStore {
     }
 
     if (previousCouponCode !== null && outcome.resolvedActiveCouponCode === null) {
+      const recheck = tryApplyCoupon({
+        rawCode: previousCouponCode,
+        items: this.cartItems,
+        products: this.products,
+        coupons: this.coupons,
+        existingCouponCode: null,
+        now,
+        customer: this.getCustomerContext(),
+        campaigns: this.campaigns,
+        bundleRules: this.bundleRules
+      });
+      const failureCode: ErrorCode = !recheck.valid ? recheck.code : 'COUPON_EXPIRED';
+      const failureMsg = !recheck.valid
+        ? recheck.message
+        : (outcome.evaluation.warnings[0] ??
+          `"${previousCouponCode}" kuponu geçerliliğini yitirdi; sepet tutarı güncellendi.`);
+
       this.activeCouponCode = null;
       this.persist();
-      throw new StoreError(
-        409,
-        'COUPON_EXPIRED',
-        outcome.evaluation.warnings[0] ??
-          `"${previousCouponCode}" kuponu geçerliliğini yitirdi; sepet tutarı güncellendi.`
-      );
+      throw new StoreError(couponErrorToStatus(failureCode), failureCode, failureMsg);
     }
 
     for (const item of outcome.evaluation.items) {

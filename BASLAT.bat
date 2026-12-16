@@ -24,7 +24,7 @@ if errorlevel 1 (
 )
 
 if not exist "node_modules" (
-  echo [1/2] Bagimliliklar yukleniyor (npm install)...
+  echo [1/2] Bagimliliklar yukleniyor - npm install...
   call npm install
   if errorlevel 1 (
     echo [HATA] npm install basarisiz oldu.

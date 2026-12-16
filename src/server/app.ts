@@ -83,7 +83,7 @@ export function createApp(store: EcommerceStore = new EcommerceStore()): {
   app.patch('/api/products/:productId/stock', (req, res, next) => {
     try {
       const body = (req.body ?? {}) as Record<string, unknown>;
-      const result = store.updateProductStock(req.params.productId, body.stock);
+      const result = store.updateProductStock(req.params.productId, body.stock, body.variantId);
       sendSuccess(res, result);
     } catch (err) {
       next(err);

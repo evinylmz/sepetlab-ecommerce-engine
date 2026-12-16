@@ -67,8 +67,9 @@ export function OrdersTab({ orders, onCancelOrder }: OrdersTabProps) {
                 </td>
                 <td>
                   {order.items.map((item) => (
-                    <div key={item.productId}>
-                      {item.name} × {item.quantity}
+                    <div key={item.itemKey}>
+                      {item.name}
+                      {item.variantLabel ? ` (${item.variantLabel})` : ''} × {item.quantity}
                     </div>
                   ))}
                 </td>
