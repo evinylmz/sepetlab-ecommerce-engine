@@ -15,6 +15,7 @@
 | **Proje Geliştirme / Teslim** | 11–18 Aralık 2026 (Son Teslim: **18 Aralık 2026, 23:59**) |
 | **Akran Testi / Rapor Teslimi** | 21–27 Aralık 2026 (Rapor Teslimi: **26 Aralık 2026, 23:59**) |
 | **Teslim Arşivi Adı** | `Grup11 SepetLab.zip` |
+| **GitHub Deposu** | [https://github.com/evinylmz/sepetlab-ecommerce-engine](https://github.com/evinylmz/sepetlab-ecommerce-engine) |
 | **Teknoloji Yığını** | TypeScript, Node.js, Express 4, React 18, Vite 6, Vitest 2, Supertest |
 
 ---
@@ -157,6 +158,10 @@ flowchart LR
 ### Yöntem 2 — Terminal Üzerinden Kurulum
 
 ```bash
+# (İsteğe bağlı) GitHub üzerinden klonlamak için:
+git clone https://github.com/evinylmz/sepetlab-ecommerce-engine.git
+cd sepetlab-ecommerce-engine
+
 # 1. Bağımlılıkları yükleyin
 npm install
 
